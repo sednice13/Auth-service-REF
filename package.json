@@ -12,7 +12,6 @@
   },
   "contributors": [
     "Samuel Åhlander"
-    
   ],
   "license": "MIT",
   "private": true,
@@ -33,4 +32,3 @@
     "nodemon": "^2.0.15"
   }
 }
-

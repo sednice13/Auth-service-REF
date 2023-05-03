@@ -2,16 +2,18 @@ import express from 'express'
 import helmet from 'helmet'
 import logger from 'morgan'
 import { router } from './router/router.js'
+import { connectToDatabase } from './config/mongoose.js'
+import cors from 'cors'
 
 
 try {
   
-
+await connectToDatabase()
   const app = express()
 
   // Set various HTTP headers to make the application little more secure.
   app.use(helmet())
-
+   app.use(cors())
   // Set up a morgan logger using the dev format for log entries.
   app.use(logger('dev'))
 
