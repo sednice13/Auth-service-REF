@@ -31,11 +31,14 @@ export class UserContoller {
                 res.status(201).json({ message: 'You have now registred' })
 
             }
+            else {
+ 
+               next(createError(409))
+
+            }
 
 
         } catch (error) {
-            const err = createError(401)
-            err.reason = error
             next(error)
         }
     }
