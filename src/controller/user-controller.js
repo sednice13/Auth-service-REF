@@ -2,6 +2,7 @@ import { User } from '../models/user.js'
 import jwt from 'jsonwebtoken'
 import createError from 'http-errors'
 import fs from 'fs'
+import fetch from 'node-fetch'
 
 /**
  *
@@ -72,8 +73,7 @@ export class UserContoller {
                 accsess_token: accsesstoken
             })
         } catch (error) {
-            const err = createError(401)
-            err.reason = error
+            error = createError(401)  
             next(error)
         }
     }
@@ -92,4 +92,51 @@ export class UserContoller {
             return false
         }
     }
+
+
+    async connectToMinecraftAccount(req, res, next) {
+        try {
+            // Get the refresh token from the request
+            const refreshToken = req.body.token;
+            if (!refreshToken) {
+                throw createError(401);
+            }
+    
+           
+            const privateKey = fs.readFileSync(process.env.ACCESS_TOKEN_SECRET);
+            jwt.verify(refreshToken, privateKey, (err, user) => {
+                if (err) throw createError(401)
+    
+                // Create new payload
+                const payload = {
+                    sub: user.username,
+                    mail: user.mailadress,
+                };
+    
+                // Sign new token
+                const newAccessToken = jwt.sign(payload, privateKey, {
+                    algorithm: 'RS256',
+                    expiresIn: process.env.ACCESS_TOKEN_LIFE
+                });
+    
+                // Respond with the new token
+                res.status(201).json({
+                    access_token: newAccessToken
+                });
+            });
+        } catch (error) {
+            error = createError(401);  
+            next(error);
+        }
+
+    }
+
+
+    async createMinecraftUser(username) {
+
+        
+    }
 }
+    
+
+
