@@ -1,4 +1,5 @@
 import { User } from '../models/user.js'
+import { Mcuser } from '../models/mcuser.js'
 import jwt from 'jsonwebtoken'
 import createError from 'http-errors'
 import fs from 'fs'
@@ -29,7 +30,7 @@ export class UserContoller {
 
                 await user.save()
 
-                res.status(201).json({ message: 'You have now registred' })
+                
 
             }
             else {
@@ -104,13 +105,24 @@ export class UserContoller {
     
            
             const privateKey = fs.readFileSync(process.env.ACCESS_TOKEN_SECRET);
-            jwt.verify(refreshToken, privateKey, (err, user) => {
+            jwt.verify(refreshToken, privateKey, async (err, user) => {
                 if (err) throw createError(401)
     
-                // Create new payload
+                if(await this.checkIfMcExist(req.body.username)) {
+                    
+                }
+                else {
+                  
+                  if(await this.createMinecraftUser(req.body.username))  {
+
+                         
+                const minecraftinfo =  await Mcuser.findOne({ mcname: playername })
+                const user = await User.findOne({ mailadress: mail })
                 const payload = {
                     sub: user.username,
                     mail: user.mailadress,
+                    mcname: minecraftinfo.mcname,
+                    uuid: minecraftinfo.uuid
                 };
     
                 // Sign new token
@@ -123,6 +135,13 @@ export class UserContoller {
                 res.status(201).json({
                     access_token: newAccessToken
                 });
+                  }
+                
+
+                }
+                
+
+               
             });
         } catch (error) {
             error = createError(401);  
@@ -134,9 +153,64 @@ export class UserContoller {
 
     async createMinecraftUser(username) {
 
-        
+        try {
+            const senddata = {
+                playername: username
+            }
+
+            const request = await fetch('http://146.59.212.161:9308/connectuser', {
+                method: 'POST',
+                headers: {
+                    "Content-Type": "application/json",
+                }, 
+                body: JSON.stringify(senddata),
+            })
+
+            
+
+            const data = await request.json();
+
+
+            if(data.uuid) {
+
+                const mcuser = new Mcuser({
+
+                    mcname: data.playername,
+                    uuid: data.uuid,
+                    webname: webname
+                    
+    
+                })
+
+               await mcuser.save()
+
+              return true;
+
+            }
+
+            else {
+                return false
+            }
+
+
+        } catch (error) {
+            res.status(500).json({ message: 'Server error' })
+        }
     }
-}
+
+    async checkIfMcExist(playername) {
+ 
+        const minecraftname = await Mcuser.findOne({ mcname: playername })
+
+        if (minecraftname) {
+            return true
+        } else {
+            return false
+        }
+    }
+
+    }
+
     
 
 
