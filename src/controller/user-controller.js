@@ -104,7 +104,7 @@ export class UserContoller {
             }
     
            
-            const privateKey = fs.readFileSync(process.env.ACCESS_TOKEN_SECRET);
+            const privateKey = fs.readFileSync(process.env.ACCESS_TOKEN_PUBLIC);
             jwt.verify(refreshToken, privateKey, async (err, user) => {
                 if (err) throw createError(401)
     
@@ -117,7 +117,7 @@ export class UserContoller {
 
                          
                 const minecraftinfo =  await Mcuser.findOne({ mcname: playername })
-                const user = await User.findOne({ mailadress: mail })
+                const user = await User.findOne({ username: req.body.sub })
                 const payload = {
                     sub: user.username,
                     mail: user.mailadress,

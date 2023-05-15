@@ -8,4 +8,4 @@ router.post('/register', (req, res, next) => controller.Register(req, res, next)
 
 router.post('/login', (req, res, next) => controller.login(req, res, next))
 
-router.post('/mcconnect', (req, res, next) => controller.createMinecraftUser(req, res, next))
+router.post('/mcconnect', (req, res, next) => controller.connectToMinecraftAccount(req, res, next))
