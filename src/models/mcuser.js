@@ -15,7 +15,16 @@ const schema = new mongoose.Schema({
     required: true,
     minlength: 1
 
-  }
+  },
+
+  webname: {
+
+    type: String,
+    required: true,
+    minlength: 3
+  },
+
+
 
 }
 

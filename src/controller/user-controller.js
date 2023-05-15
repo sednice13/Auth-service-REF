@@ -104,8 +104,8 @@ export class UserContoller {
             }
     
            
-            const privateKey = fs.readFileSync(process.env.ACCESS_TOKEN_PUBLIC);
-            jwt.verify(refreshToken, privateKey, async (err, user) => {
+            const publicKey = fs.readFileSync(process.env.ACCESS_TOKEN_PUBLIC);
+            jwt.verify(refreshToken, publicKey, async (err, user) => {
                 if (err) throw createError(401)
     
                 if(await this.checkIfMcExist(req.body.username)) {
@@ -113,10 +113,10 @@ export class UserContoller {
                 }
                 else {
                   
-                  if(await this.createMinecraftUser(req.body.username))  {
+                  if(await this.createMinecraftUser(req.body.username, req.body.sub))  {
 
                          
-                const minecraftinfo =  await Mcuser.findOne({ mcname: playername })
+                const minecraftinfo =  await Mcuser.findOne({ mcname: req.body.username })
                 const user = await User.findOne({ username: req.body.sub })
                 const payload = {
                     sub: user.username,
@@ -124,9 +124,9 @@ export class UserContoller {
                     mcname: minecraftinfo.mcname,
                     uuid: minecraftinfo.uuid
                 };
-    
+                const privatekey = fs.readFileSync(process.env.ACCESS_TOKEN_SECRET)
                 // Sign new token
-                const newAccessToken = jwt.sign(payload, privateKey, {
+                const newAccessToken = jwt.sign(payload, privatekey, {
                     algorithm: 'RS256',
                     expiresIn: process.env.ACCESS_TOKEN_LIFE
                 });
@@ -151,7 +151,7 @@ export class UserContoller {
     }
 
 
-    async createMinecraftUser(username) {
+    async createMinecraftUser(username, webname) {
 
         try {
             const senddata = {
