@@ -98,14 +98,14 @@ export class UserContoller {
     async connectToMinecraftAccount(req, res, next) {
         try {
             // Get the refresh token from the request
-            const refreshToken = req.body.token;
+            const refreshToken = req.body.token
             if (!refreshToken) {
-                throw createError(401);
+                throw createError(401)
             }
     
            
-            const publicKey = fs.readFileSync(process.env.ACCESS_TOKEN_PUBLIC);
-            jwt.verify(refreshToken, publicKey, async (err, user) => {
+            const publicKey = fs.readFileSync(process.env.ACCESS_TOKEN_PUBLIC)
+            jwt.verify(refreshToken, publicKey, async (err) => {
                 if (err) throw createError(401)
     
                 if(await this.checkIfMcExist(req.body.username)) {
@@ -123,15 +123,15 @@ export class UserContoller {
                     mail: user.mailadress,
                     mcname: minecraftinfo.mcname,
                     uuid: minecraftinfo.uuid
-                };
+                }
                 const privatekey = fs.readFileSync(process.env.ACCESS_TOKEN_SECRET)
-                // Sign new token
+            
                 const newAccessToken = jwt.sign(payload, privatekey, {
                     algorithm: 'RS256',
                     expiresIn: process.env.ACCESS_TOKEN_LIFE
                 });
     
-                // Respond with the new token
+              
                 res.status(201).json({
                     access_token: newAccessToken
                 });
@@ -207,6 +207,12 @@ export class UserContoller {
         } else {
             return false
         }
+    }
+
+    async mcpayload(mcdata) {
+
+
+        
     }
 
     }
