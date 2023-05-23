@@ -30,12 +30,12 @@ export class UserContoller {
 
                 await user.save()
 
-                
+
 
             }
             else {
- 
-               next(createError(409))
+
+                next(createError(409))
 
             }
 
@@ -57,24 +57,36 @@ export class UserContoller {
             const user = await User.authenticate(req.body.user, req.body.password)
             const privatekey = fs.readFileSync(process.env.ACCESS_TOKEN_SECRET)
 
-            const payload = {
-                sub: user.username,
-                mail: user.mailadress
+            const mcuser = await Mcuser.findOne({webname: req.body.user})
+
+            if(mcuser) {
+                const mcinfo = {
+                    mcname: mcuser.mcname,
+                    webname: user.username
+                }
+                const accsesstoken = jwt.sign(await this.mcpayload(mcinfo), privatekey, {
+                    algorithm: 'RS256',
+                    expiresIn: process.env.ACCESS_TOKEN_LIFE
+                })
+
+                res.status(201).json({
+                    accsess_token: accsesstoken
+                })
+
+            } else {
+
+                const accsesstoken = jwt.sign(await this.signPayload(user), privatekey, {
+                    algorithm: 'RS256',
+                    expiresIn: process.env.ACCESS_TOKEN_LIFE
+                })
+    
+                res.status(201).json({
+                    accsess_token: accsesstoken
+                })
 
             }
-
-            console.log(privatekey)
-
-            const accsesstoken = jwt.sign(payload, privatekey, {
-                algorithm: 'RS256',
-                expiresIn: process.env.ACCESS_TOKEN_LIFE
-            })
-
-            res.status(201).json({
-                accsess_token: accsesstoken
-            })
         } catch (error) {
-            error = createError(401)  
+            error = createError(401)
             next(error)
         }
     }
@@ -97,54 +109,52 @@ export class UserContoller {
 
     async connectToMinecraftAccount(req, res, next) {
         try {
-            // Get the refresh token from the request
+            
             const refreshToken = req.body.token
             if (!refreshToken) {
                 throw createError(401)
             }
-    
-           
+
+
             const publicKey = fs.readFileSync(process.env.ACCESS_TOKEN_PUBLIC)
             jwt.verify(refreshToken, publicKey, async (err) => {
                 if (err) throw createError(401)
-    
-                if(await this.checkIfMcExist(req.body.username)) {
-                    
+
+                if (await this.checkIfMcExist(req.body.username)) {
+
                 }
                 else {
-                  
-                  if(await this.createMinecraftUser(req.body.username, req.body.sub))  {
 
-                         
-                const minecraftinfo =  await Mcuser.findOne({ mcname: req.body.username })
-                const user = await User.findOne({ username: req.body.sub })
-                const payload = {
-                    sub: user.username,
-                    mail: user.mailadress,
-                    mcname: minecraftinfo.mcname,
-                    uuid: minecraftinfo.uuid
-                }
-                const privatekey = fs.readFileSync(process.env.ACCESS_TOKEN_SECRET)
-            
-                const newAccessToken = jwt.sign(payload, privatekey, {
-                    algorithm: 'RS256',
-                    expiresIn: process.env.ACCESS_TOKEN_LIFE
-                });
-    
-              
-                res.status(201).json({
-                    access_token: newAccessToken
-                });
-                  }
-                
+                    if (await this.createMinecraftUser(req.body.username, req.body.sub)) {
+
+                        const mcinfo = {
+                            mcname: req.body.username,
+                            webname: req.body.sub
+                            
+                        }
+
+
+                        const privatekey = fs.readFileSync(process.env.ACCESS_TOKEN_SECRET)
+
+                        const newAccessToken = jwt.sign(await this.mcpayload(mcinfo), privatekey, {
+                            algorithm: 'RS256',
+                            expiresIn: process.env.ACCESS_TOKEN_LIFE
+                        });
+
+
+                        res.status(201).json({
+                            access_token: newAccessToken
+                        });
+                    }
+
 
                 }
-                
 
-               
+
+
             });
         } catch (error) {
-            error = createError(401);  
+            error = createError(401);
             next(error);
         }
 
@@ -162,29 +172,29 @@ export class UserContoller {
                 method: 'POST',
                 headers: {
                     "Content-Type": "application/json",
-                }, 
+                },
                 body: JSON.stringify(senddata),
             })
 
-            
+
 
             const data = await request.json();
 
 
-            if(data.uuid) {
+            if (data.uuid) {
 
                 const mcuser = new Mcuser({
 
                     mcname: data.playername,
                     uuid: data.uuid,
                     webname: webname
-                    
-    
+
+
                 })
 
-               await mcuser.save()
+                await mcuser.save()
 
-              return true;
+                return true;
 
             }
 
@@ -199,7 +209,7 @@ export class UserContoller {
     }
 
     async checkIfMcExist(playername) {
- 
+
         const minecraftname = await Mcuser.findOne({ mcname: playername })
 
         if (minecraftname) {
@@ -209,14 +219,34 @@ export class UserContoller {
         }
     }
 
-    async mcpayload(mcdata) {
+    async mcpayload(mcinfo) {
 
+        const minecraftinfo = await Mcuser.findOne({ mcname: mcinfo.mcname})
+        const user = await User.findOne({ username: mcinfo.webname })
+        const payload = {
+            sub: user.username,
+            mail: user.mailadress,
+            mcname: minecraftinfo.mcname,
+            uuid: minecraftinfo.uuid
+        }
 
-        
+        return payload
+
     }
 
-    }
-
+    async signPayload(user) {
     
+        const payload = {
+            sub: user.username,
+            mail: user.mailadress
+
+        }
+        return payload
+
+    }
+
+}
+
+
 
 
