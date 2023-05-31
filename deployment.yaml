@@ -1,0 +1,62 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: auth-service
+spec:
+  replicas: 3
+  selector:
+    matchLabels:
+      app: auth
+  template:
+    metadata:
+      labels:
+        app: auth
+    spec:
+      containers:
+      - name: auth
+        image: gcr.io/gvision-client/auth-service:v2
+        ports:
+        - containerPort: 8080
+        env:
+        - name: DB_CONNECTION_STRING
+          valueFrom:
+            secretKeyRef:
+              name: env-secret
+              key: DB_CONNECTION_STRING
+        - name: PORT
+          valueFrom:
+            secretKeyRef:
+              name: env-secret
+              key: PORT
+        - name: BASE_URL
+          valueFrom:
+            secretKeyRef:
+              name: env-secret
+              key: BASE_URL
+        - name: ACCESS_TOKEN_SECRET
+          value: "/etc/keys/private.pem"
+        - name: ACCESS_TOKEN_LIFE
+          valueFrom:
+            secretKeyRef:
+              name: env-secret
+              key: ACCESS_TOKEN_LIFE
+        - name: REFRESH_TOKEN_SECRET
+          valueFrom:
+            secretKeyRef:
+              name: env-secret
+              key: REFRESH_TOKEN_SECRET
+        - name: REFRESH_TOKEN_LIFE
+          valueFrom:
+            secretKeyRef:
+              name: env-secret
+              key: REFRESH_TOKEN_LIFE
+        - name: ACCESS_TOKEN_PUBLIC
+          value: "/etc/keys/public.pem"
+        volumeMounts:
+        - name: secret-keys
+          mountPath: "/etc/keys"
+          readOnly: true
+      volumes:
+      - name: secret-keys
+        secret:
+          secretName: secret-keys

@@ -1,5 +1,4 @@
 import mongoose from 'mongoose'
-import bcrypt from 'bcrypt'
 
 const schema = new mongoose.Schema({
 
@@ -22,13 +21,10 @@ const schema = new mongoose.Schema({
     type: String,
     required: true,
     minlength: 3
-  },
-
-
+  }
 
 }
 
 )
-
 
 export const Mcuser = mongoose.model('Mcuser', schema)
