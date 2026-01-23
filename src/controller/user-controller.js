@@ -1,14 +1,15 @@
-import { User } from '../models/user.js'
-import { Mcuser } from '../models/mcuser.js'
-import jwt from 'jsonwebtoken'
-import createError from 'http-errors'
-import fs from 'fs'
-import fetch from 'node-fetch'
-
 /**
  *
  */
-export class UserContoller {
+export class UserController {
+  /**
+   *
+   * @param {object} authService
+   */
+  constructor (authService) {
+    this.authService = authService
+  }
+
   /**
    * Sign in user (register).
    *
@@ -17,21 +18,19 @@ export class UserContoller {
    * @param {Function} next the next function.
    */
   async Register (req, res, next) {
-    const user = new User({
-      username: req.body.user,
-      password: req.body.password,
-      mailadress: req.body.mail
-    })
+    try {
+      await this.authService.register({
+        username: req.body.user,
+        password: req.body.password,
+        mail: req.body.mail
+      })
 
-    if (await this.checkIfUserExist(user.mailadress)) {
-      throw createError(409, 'User already exists.')
+      res.status(201).json({
+        message: 'succsess'
+      })
+    } catch (error) {
+      next(error)
     }
-
-    await user.save()
-
-    res.status(201).json({
-      message: 'succsess'
-    })
   }
 
   /**
@@ -42,49 +41,18 @@ export class UserContoller {
    * @param  {Function} next the next function.
    */
   async login (req, res, next) {
-    let user
     try {
-      user = await User.authenticate(req.body.user, req.body.password)
+      const token = await this.authService.login({
+        username: req.body.user,
+        password: req.body.password
+      })
+
+      res.status(201).json({
+        accsess_token: token
+      })
     } catch (error) {
-      throw createError(401, 'Invalid username or password.')
+      next(error)
     }
-
-    const privatekey = fs.readFileSync(process.env.ACCESS_TOKEN_SECRET)
-    const mcuser = await Mcuser.findOne({ webname: req.body.user })
-
-    if (mcuser) {
-      const mcinfo = {
-        mcname: mcuser.mcname,
-        webname: user.username
-      }
-      const accsesstoken = jwt.sign(await this.mcpayload(mcinfo), privatekey, {
-        algorithm: 'RS256',
-        expiresIn: process.env.ACCESS_TOKEN_LIFE
-      })
-
-      res.status(201).json({
-        accsess_token: accsesstoken
-      })
-    } else {
-      const accsesstoken = jwt.sign(await this.signPayload(user), privatekey, {
-        algorithm: 'RS256',
-        expiresIn: process.env.ACCESS_TOKEN_LIFE
-      })
-
-      res.status(201).json({
-        accsess_token: accsesstoken
-      })
-    }
-  }
-
-  /**
-   * Check if user exist.
-   *
-   * @param {object} mail the request object.
-   */
-  async checkIfUserExist (mail) {
-    const mailadress = await User.findOne({ mailadress: mail })
-    return Boolean(mailadress)
   }
 
   /**
@@ -95,119 +63,20 @@ export class UserContoller {
    * @param {Function} next next funtion.
    */
   async connectToMinecraftAccount (req, res, next) {
-    const refreshToken = req.body.token
-    if (!refreshToken) {
-      throw createError(401)
-    }
-
-    const publicKey = fs.readFileSync(process.env.ACCESS_TOKEN_PUBLIC)
     try {
-      jwt.verify(refreshToken, publicKey, { algorithms: ['RS256'] })
-    } catch (error) {
-      throw createError(401)
-    }
-
-    if (await this.checkIfMcExist(req.body.username)) {
-      throw createError(409)
-    }
-
-    const created = await this.createMinecraftUser(req.body.username, req.body.sub)
-    if (!created) {
-      throw createError(409, 'Already connected.')
-    }
-
-    const mcinfo = {
-      mcname: req.body.username,
-      webname: req.body.sub
-    }
-
-    const privatekey = fs.readFileSync(process.env.ACCESS_TOKEN_SECRET)
-
-    const newAccessToken = jwt.sign(await this.mcpayload(mcinfo), privatekey, {
-      algorithm: 'RS256',
-      expiresIn: process.env.ACCESS_TOKEN_LIFE
-    })
-
-    res.status(201).json({
-      access_token: newAccessToken
-    })
-  }
-
-  /**
-   *
-   * @param username
-   * @param webname
-   */
-  async createMinecraftUser (username, webname) {
-    try {
-      const senddata = {
-        playername: username
-      }
-
-      const request = await fetch('http://146.59.212.161:9308/connectuser', {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json'
-        },
-        body: JSON.stringify(senddata)
+      const token = await this.authService.connectToMinecraftAccount({
+        token: req.body.token,
+        username: req.body.username,
+        sub: req.body.sub
       })
 
-      const data = await request.json()
-
-      if (!data.uuid) {
-        return false
-      }
-
-      const mcuser = new Mcuser({
-        mcname: data.playername,
-        uuid: data.uuid,
-        webname
+      res.status(201).json({
+        access_token: token
       })
-
-      await mcuser.save()
-
-      return true
     } catch (error) {
-      throw createError(502, 'Failed to connect Minecraft user.')
+      next(error)
     }
-  }
-
-  /**
-   *
-   * @param playername
-   */
-  async checkIfMcExist (playername) {
-    const minecraftname = await Mcuser.findOne({ mcname: playername })
-    return Boolean(minecraftname)
-  }
-
-  /**
-   *
-   * @param mcinfo
-   */
-  async mcpayload (mcinfo) {
-    const minecraftinfo = await Mcuser.findOne({ mcname: mcinfo.mcname })
-    const user = await User.findOne({ username: mcinfo.webname })
-    const payload = {
-      sub: user.username,
-      mail: user.mailadress,
-      mcname: minecraftinfo.mcname,
-      uuid: minecraftinfo.uuid
-    }
-
-    return payload
-  }
-
-  /**
-   *
-   * @param user
-   */
-  async signPayload (user) {
-    const payload = {
-      sub: user.username,
-      mail: user.mailadress
-
-    }
-    return payload
   }
 }
+
+export { UserController as UserContoller }
