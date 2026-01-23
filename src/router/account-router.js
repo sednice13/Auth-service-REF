@@ -1,11 +1,11 @@
 import express from 'express'
-import { UserContoller } from '../controller/user-controller.js'
+import { buildContainer } from '../container/container.js'
 export const router = express.Router()
 
-const controller = new UserContoller()
+const { userController } = buildContainer()
 
-router.post('/register', (req, res, next) => controller.Register(req, res, next))
+router.post('/register', (req, res, next) => userController.Register(req, res, next))
 
-router.post('/login', (req, res, next) => controller.login(req, res, next))
+router.post('/login', (req, res, next) => userController.login(req, res, next))
 
-router.post('/mcconnect', (req, res, next) => controller.connectToMinecraftAccount(req, res, next))
+router.post('/mcconnect', (req, res, next) => userController.connectToMinecraftAccount(req, res, next))
