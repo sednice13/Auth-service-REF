@@ -1,7 +1,8 @@
 import jwt from 'jsonwebtoken'
 import createError from 'http-errors'
-import fs from 'fs'
 import fetch from 'node-fetch'
+import { existsSync, readFileSync } from 'node:fs'
+import path from 'node:path'
 
 export class AuthService {
   /**
@@ -10,6 +11,33 @@ export class AuthService {
    */
   constructor (userRepository) {
     this.userRepository = userRepository
+  }
+
+  resolveKey (envName) {
+    const raw = process.env[envName]
+    if (!raw) {
+      throw createError(500, `Missing ${envName}`)
+    }
+
+    let value = raw.trim()
+
+    // Support using a direct file path in .env (absolute or relative).
+    const candidatePath = path.isAbsolute(value) ? value : path.resolve(process.cwd(), value)
+    if (!value.includes('BEGIN') && existsSync(candidatePath)) {
+      value = readFileSync(candidatePath, 'utf8').trim()
+    }
+
+    // Support both \n and \\n formatting in env values.
+    value = value
+      .replace(/\\\\n/g, '\n')
+      .replace(/\\n/g, '\n')
+      .trim()
+
+    if (!value.includes('BEGIN') || !value.includes('END')) {
+      throw createError(500, `${envName} is not a valid PEM key`)
+    }
+
+    return value
   }
 
   async register ({ username, password, mail }) {
@@ -32,7 +60,8 @@ export class AuthService {
       throw createError(401, 'Invalid username or password.')
     }
 
-    const privatekey = fs.readFileSync(process.env.ACCESS_TOKEN_SECRET)
+    const privateKey = this.resolveKey('ACCESS_TOKEN_SECRET')
+
     const mcuser = await this.userRepository.findMcByWebname(username)
 
     if (mcuser) {
@@ -41,25 +70,28 @@ export class AuthService {
         webname: user.username
       })
 
-      return jwt.sign(payload, privatekey, {
+   
+
+      return jwt.sign(payload, privateKey, {
         algorithm: 'RS256',
         expiresIn: process.env.ACCESS_TOKEN_LIFE
       })
     }
 
     const payload = await this.signPayload(user)
-    return jwt.sign(payload, privatekey, {
+    return jwt.sign(payload, privateKey, {
       algorithm: 'RS256',
       expiresIn: process.env.ACCESS_TOKEN_LIFE
     })
   }
 
-  async connectToMinecraftAccount ({ token, username, sub }) {
+  async connectToMinecraftAccount ({ token, username, sub, verifyCode }) {
     if (!token) {
       throw createError(401)
     }
 
-    const publicKey = fs.readFileSync(process.env.ACCESS_TOKEN_PUBLIC)
+    const publicKey = this.resolveKey('ACCESS_TOKEN_PUBLIC')
+
     try {
       jwt.verify(token, publicKey, { algorithms: ['RS256'] })
     } catch (error) {
@@ -70,9 +102,9 @@ export class AuthService {
       throw createError(409)
     }
 
-    const created = await this.createMinecraftUser(username, sub)
+    const created = await this.createMinecraftUser(username, sub, verifyCode)
     if (!created) {
-      throw createError(409, 'Already connected.')
+      throw createError(409, 'Verification failed or minecraft account is not available.')
     }
 
     const mcinfo = {
@@ -80,28 +112,40 @@ export class AuthService {
       webname: sub
     }
 
-    const privatekey = fs.readFileSync(process.env.ACCESS_TOKEN_SECRET)
+    const privateKey = this.resolveKey('ACCESS_TOKEN_SECRET')
+
     const payload = await this.mcpayload(mcinfo)
 
-    return jwt.sign(payload, privatekey, {
+    return jwt.sign(payload, privateKey, {
       algorithm: 'RS256',
       expiresIn: process.env.ACCESS_TOKEN_LIFE
     })
   }
 
-  async createMinecraftUser (username, webname) {
+  async createMinecraftUser (username, webname, verifyCode) {
     try {
-      const senddata = {
-        playername: username
+      const parsedCode = Number(verifyCode)
+      if (!Number.isInteger(parsedCode) || parsedCode < 100000 || parsedCode > 999999) {
+        return false
       }
 
-      const request = await fetch('http://146.59.212.161:9308/connectuser', {
+      const senddata = {
+        playername: username,
+        verifyCode: parsedCode
+      }
+
+      const verifyUrl = process.env.MC_BACKEND_VERIFY_URL || 'http://146.59.212.161:9308/mc/verify-connect'
+      const request = await fetch(verifyUrl, {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json'
         },
         body: JSON.stringify(senddata)
       })
+
+      if (!request.ok) {
+        return false
+      }
 
       const data = await request.json()
 

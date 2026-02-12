@@ -67,7 +67,8 @@ export class UserController {
       const token = await this.authService.connectToMinecraftAccount({
         token: req.body.token,
         username: req.body.username,
-        sub: req.body.sub
+        sub: req.body.sub,
+        verifyCode: req.body.verifyCode
       })
 
       res.status(201).json({
